@@ -75,6 +75,19 @@ npm run release:publish
 It verifies all three assets are attached before flipping the draft to published and marking it latest.
 Installed copies pick it up at their next check.
 
+## The arm64 installer must not use 7-Zip's ARM64 filter
+
+Built on Windows on ARM, 7-Zip compresses the arm64 `.exe`/`.dll` files with its ARM64 branch filter. The NSIS
+installer unpacks `app-arm64.7z` with nsis7z, which does not know that filter and **silently skips those files**:
+v0.5.0 installed without `GenieX Studio.exe` and its DLLs ("Missing Shortcut" at the end of setup).
+`scripts/before-pack.cjs` sets `ELECTRON_BUILDER_7Z_FILTER=BCJ` before packing so every file stays extractable.
+To check a build, list the archive inside the installer: no entry may show `ARM64` as its method.
+
+```bash
+7z x -oinst "release/GenieX-Studio-<version>-win-arm64.exe" '$PLUGINSDIR/app-arm64.7z'
+7z l -slt 'inst/$PLUGINSDIR/app-arm64.7z' | grep -c 'Method = ARM64'   # must print 0
+```
+
 ## Versioning
 
 Plain semver on `package.json`; the tag is `v<version>` and `electron-updater` compares against it.
