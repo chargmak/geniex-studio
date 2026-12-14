@@ -199,9 +199,14 @@ export function SystemPage(): React.JSX.Element {
   const npuSeries = useMemo(() => history.map((h) => h.npuPercent ?? 0), [history])
   const tpsSeries = useMemo(() => (tele?.recent ?? []).slice(0, 40).reverse().map((r) => r.tokens_per_second ?? 0), [tele])
   const state = genie?.state ?? 'unknown'
-  const uptime = genie?.startedAt ? Date.now() - genie.startedAt : null
   // GET /status (GenieX ≥ 0.9.3): the server's own account of what is loaded; null on older CLIs.
   const liveModel = genie?.server.supported ? (genie.server.models[0] ?? null) : null
+  // From GenieX 0.10.0 /status also reports the server's own uptime, keep-alive and version — the truth for an
+  // attached (external) server, whose start time and flags Studio does not know.
+  const live = genie?.server.supported ? genie.server : null
+  const uptime = live?.uptimeSeconds != null ? live.uptimeSeconds * 1000 : genie?.startedAt ? Date.now() - genie.startedAt : null
+  const keepaliveSeconds = live?.keepaliveSeconds ?? genie?.settings.keepaliveSeconds
+  const serverVersion = live?.version && live.version.replace(/^v/, '') !== genie?.cliVersion?.replace(/^v/, '') ? live.version : null
   const qairtBlocked = hasQairtLoadFailure(genie?.crashedModels)
 
   const runBench = async (): Promise<void> => {
@@ -235,6 +240,7 @@ export function SystemPage(): React.JSX.Element {
               {genie?.pid && <span>pid {genie.pid}</span>}
               {uptime != null && state === 'running' && <span>up {formatDuration(uptime)}</span>}
               {genie?.cliVersion && <span>GenieX {genie.cliVersion}</span>}
+              {serverVersion && <span title="Version reported by the running server's GET /status; it differs from the CLI Studio detected">server {serverVersion}</span>}
               {genie?.qairtVersion && <span>QAIRT {genie.qairtVersion}</span>}
               {genie?.llamaCppHash && <span>llama.cpp {genie.llamaCppHash}</span>}
               {genie?.chipset && <span>{genie.chipset}</span>}
@@ -254,12 +260,12 @@ export function SystemPage(): React.JSX.Element {
                     <span> · {liveModel.state}</span>
                     {liveModel.state === 'idle' && liveModel.idleSeconds != null && <span> for {formatDuration(liveModel.idleSeconds * 1000)}</span>}
                     {liveModel.loadedAt && <span> · loaded {formatDuration(Date.now() - liveModel.loadedAt)} ago</span>}
-                    <span> · unloads after {genie.settings.keepaliveSeconds}s idle</span>
+                    <span> · unloads after {keepaliveSeconds}s idle</span>
                   </>
                 ) : (
                   <>
                     {genie.residentSince && <span> · since {formatDuration(Date.now() - genie.residentSince)} ago</span>}
-                    <span> · unloads after {genie.settings.keepaliveSeconds}s idle</span>
+                    <span> · unloads after {keepaliveSeconds}s idle</span>
                   </>
                 )}
               </div>

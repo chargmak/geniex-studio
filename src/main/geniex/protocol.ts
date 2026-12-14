@@ -1,9 +1,9 @@
 /**
  * Pure parsers and classifiers for the parts of the `geniex serve` HTTP surface that changed between v0.6.1 and
- * v0.9.3 (see docs/geniex-v0.9-adoption-plan.md §1–2). No I/O here, so it is unit-testable; the client and the
+ * v0.13.0 (see docs/geniex-v0.9-adoption-plan.md §1–2 and docs/geniex-v0.13-adoption-plan.md). No I/O here, so it is unit-testable; the client and the
  * supervisor call these.
  */
-import type { GenieLiveModel, GenieLiveServerStatus, GenieTimings } from '@shared/api'
+import type { ChatStreamEvent, GenieLiveModel, GenieLiveServerStatus, GenieTimings } from '@shared/api'
 
 /** SDK error code the server returns (HTTP 500) when a model cannot be opened at all. */
 export const MODEL_LOAD_FAILED_CODE = -100201
@@ -100,7 +100,8 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 
 /**
  * Parse the body of `GET /status` (GenieX ≥ 0.9.3, #1560):
- * `{alive, models:[{id, type, runtime, device, state, loaded_at, last_activity, idle_seconds}]}`.
+ * `{alive, models:[{id, type, runtime, device, state, loaded_at, last_activity, idle_seconds}]}`, plus
+ * `version`, `uptime_seconds` and `keepalive_seconds` from GenieX 0.10.0 (#1568).
  * Returns null when the body is not that shape (so a 200 from some other server is not mistaken for support).
  */
 export function parseServerStatus(json: unknown, now: number = Date.now()): GenieLiveServerStatus | null {
@@ -124,7 +125,16 @@ export function parseServerStatus(json: unknown, now: number = Date.now()): Geni
       idleSeconds: num(m.idle_seconds),
     })
   }
-  return { supported: true, checkedAt: now, models }
+  const st = json as { version?: unknown; uptime_seconds?: unknown; keepalive_seconds?: unknown }
+  return {
+    supported: true,
+    checkedAt: now,
+    models,
+    // GenieX ≥ 0.10.0 (#1568); absent on 0.9.3.
+    version: str(st.version),
+    uptimeSeconds: num(st.uptime_seconds),
+    keepaliveSeconds: num(st.keepalive_seconds),
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ timings
@@ -156,4 +166,31 @@ export function parseTimings(raw: unknown): GenieTimings | null {
   if (out.promptTokens === 0) out.promptTokens = null
   const any = Object.values(out).some((v) => v != null)
   return any ? out : null
+}
+
+// ------------------------------------------------------------------------------------------------ usage
+
+interface UpstreamUsage {
+  prompt_tokens?: number
+  completion_tokens?: number
+  total_tokens?: number
+  completion_tokens_details?: { accepted_prediction_tokens?: number; rejected_prediction_tokens?: number }
+  prompt_tokens_details?: { cached_tokens?: number }
+}
+
+/**
+ * The `usage` stream event for an upstream `usage` object. Speculative-decoding counts ride along when present;
+ * `cached_tokens` (GenieX ≥ 0.11.0, #1632) only when the server reports it, so its absence still means "older CLI".
+ */
+export function usageEvent(u: UpstreamUsage): Extract<ChatStreamEvent, { type: 'usage' }> {
+  const accepted = u.completion_tokens_details?.accepted_prediction_tokens
+  const cached = u.prompt_tokens_details?.cached_tokens
+  return {
+    type: 'usage',
+    prompt_tokens: u.prompt_tokens ?? 0,
+    completion_tokens: u.completion_tokens ?? 0,
+    total_tokens: u.total_tokens ?? 0,
+    ...(accepted !== undefined ? { accepted, rejected: u.completion_tokens_details?.rejected_prediction_tokens ?? 0 } : {}),
+    ...(typeof cached === 'number' && Number.isFinite(cached) ? { cached_tokens: cached } : {}),
+  }
 }

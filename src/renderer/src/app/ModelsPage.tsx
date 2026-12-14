@@ -3,6 +3,7 @@ import { AlertTriangle, Boxes, Check, Download, Eye, Loader2, RefreshCw, Search,
 import type { CachedModel, CatalogueModel, PullJob } from '@shared/api'
 import type { StudioSettings } from '@shared/settings'
 import { hasQairtLoadFailure } from '@shared/modelSelect'
+import { normalizeRepoInput } from '@shared/modelRef'
 import { api } from '@/lib/api'
 import { cn, formatBytes, formatDuration } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -293,6 +294,12 @@ function AddTab(): React.JSX.Element {
   const qairtBlocked = useServerStore((s) => hasQairtLoadFailure(s.genie?.crashedModels))
   const [hub, setHub] = useState<'hf' | 'modelscope' | 'docker' | 'localfs'>('hf')
   const [repo, setRepo] = useState('')
+  // A pasted hub URL becomes `owner/name` on the matching tab: GenieX ≥ 0.12 refuses URLs in `geniex pull`.
+  const onRepoInput = (value: string): void => {
+    const ref = normalizeRepoInput(value)
+    setRepo(ref.hub ? ref.repo : value)
+    if (ref.hub && ref.hub !== 'aihub' && ref.hub !== 'localfs') setHub(ref.hub)
+  }
   const [quants, setQuants] = useState<{ precision: string; sizeBytes: number | null; npuEligible: boolean }[] | null>(null)
   const [suggestedType, setSuggestedType] = useState<'llm' | 'vlm'>('llm')
   const [precision, setPrecision] = useState('')
@@ -386,7 +393,7 @@ function AddTab(): React.JSX.Element {
         {hub === 'hf' && (
           <div className="flex flex-col gap-3">
             <div className="flex gap-2">
-              <input value={repo} onChange={(e) => setRepo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void lookup()} placeholder="owner/repo — e.g. unsloth/Qwen3-4B-GGUF" className="h-9 flex-1 rounded-sm bg-surface-1 px-3 font-mono text-sm hairline outline-none focus:border-[var(--accent)]" />
+              <input value={repo} onChange={(e) => onRepoInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void lookup()} placeholder="owner/repo — e.g. unsloth/Qwen3-4B-GGUF" className="h-9 flex-1 rounded-sm bg-surface-1 px-3 font-mono text-sm hairline outline-none focus:border-[var(--accent)]" />
               <Button variant="secondary" onClick={() => void lookup()} disabled={looking}>
                 {looking ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />} Look up
               </Button>
@@ -425,7 +432,7 @@ function AddTab(): React.JSX.Element {
           <div className="flex flex-col gap-3">
             <p className="text-xs text-text-secondary">GGUF repositories on modelscope.cn (mirrors of many Hugging Face repos, useful where huggingface.co is slow or blocked). GenieX picks the quantisation; give one to be explicit.</p>
             <div className="flex gap-2">
-              <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repo — e.g. Qwen/Qwen3-4B-GGUF" className="h-9 flex-1 rounded-sm bg-surface-1 px-3 font-mono text-sm hairline outline-none focus:border-[var(--accent)]" />
+              <input value={repo} onChange={(e) => onRepoInput(e.target.value)} placeholder="owner/repo — e.g. Qwen/Qwen3-4B-GGUF" className="h-9 flex-1 rounded-sm bg-surface-1 px-3 font-mono text-sm hairline outline-none focus:border-[var(--accent)]" />
               <input value={precision} onChange={(e) => setPrecision(e.target.value)} placeholder="Q4_0" className="h-9 w-32 rounded-sm bg-surface-1 px-3 font-mono text-sm hairline outline-none focus:border-[var(--accent)]" />
             </div>
             <div className="flex items-center gap-3">
@@ -442,7 +449,7 @@ function AddTab(): React.JSX.Element {
         {hub === 'docker' && (
           <div className="flex flex-col gap-3">
             <div className="flex gap-2">
-              <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="ai/gemma3 (Docker Model Runner namespace)" className="h-9 flex-1 rounded-sm bg-surface-1 px-3 font-mono text-sm hairline outline-none focus:border-[var(--accent)]" />
+              <input value={repo} onChange={(e) => onRepoInput(e.target.value)} placeholder="ai/gemma3 (Docker Model Runner namespace)" className="h-9 flex-1 rounded-sm bg-surface-1 px-3 font-mono text-sm hairline outline-none focus:border-[var(--accent)]" />
               <input value={tag} onChange={(e) => setTag(e.target.value)} placeholder="tag" className="h-9 w-32 rounded-sm bg-surface-1 px-3 font-mono text-sm hairline outline-none focus:border-[var(--accent)]" />
             </div>
             <div className="flex items-center gap-3">

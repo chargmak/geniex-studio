@@ -13,7 +13,7 @@ import { runtimeOfModel } from '@shared/modelSelect'
 import type { SettingsStore } from '../settings'
 import { isContextOverflowCode } from '../chat/context'
 import { parseSse, readAllText, sniffBody } from '../util/sse'
-import { explainLoadFailure, explainLoadStall, isModelLoadFailure, MODEL_LOAD_FAILED, MODEL_LOAD_FAILED_CODE, MODEL_LOAD_TIMEOUT, parseTimings, WARMUP_TIMEOUT_MS } from './protocol'
+import { explainLoadFailure, explainLoadStall, isModelLoadFailure, MODEL_LOAD_FAILED, MODEL_LOAD_FAILED_CODE, MODEL_LOAD_TIMEOUT, parseTimings, usageEvent, WARMUP_TIMEOUT_MS } from './protocol'
 import type { GenieXSupervisor } from './supervisor'
 
 export class GenieXHttpError extends Error {
@@ -45,6 +45,8 @@ interface UpstreamChunk {
     completion_tokens?: number
     total_tokens?: number
     completion_tokens_details?: { accepted_prediction_tokens?: number; rejected_prediction_tokens?: number }
+    /** GenieX ≥ 0.11.0 (#1632). */
+    prompt_tokens_details?: { cached_tokens?: number }
   }
   /** GenieX ≥ 0.7.1: on the final `include_usage` chunk (and on blocking responses). */
   timings?: unknown
@@ -106,11 +108,15 @@ function defined<T extends Record<string, unknown>>(o: T): Partial<T> {
 }
 
 /** Strip Studio-only fields before sending messages upstream. */
-function sanitizeMessages(messages: ChatMessage[]): ChatMessage[] {
+/**
+ * Wire shape of the history: Studio's own `reasoning` never goes out. `reasoning_content` (set by assemblePrompt only
+ * when the CLI can use it, GenieX ≥ 0.11.0) is kept on assistant messages and dropped everywhere else.
+ */
+export function sanitizeMessages(messages: ChatMessage[]): ChatMessage[] {
   return messages.map((m) => {
-    const { reasoning: _reasoning, ...rest } = m
+    const { reasoning: _reasoning, reasoning_content, ...rest } = m
     void _reasoning
-    return rest
+    return m.role === 'assistant' && reasoning_content ? { ...rest, reasoning_content } : rest
   })
 }
 
@@ -504,12 +510,7 @@ export class GenieXClient {
             if (json.usage) {
               usageCompletion = json.usage.completion_tokens ?? null
               usagePrompt = json.usage.prompt_tokens ?? null
-              push({
-                type: 'usage',
-                prompt_tokens: json.usage.prompt_tokens ?? 0,
-                completion_tokens: json.usage.completion_tokens ?? 0,
-                total_tokens: json.usage.total_tokens ?? 0,
-              })
+              push(usageEvent(json.usage))
             }
             finish = ch?.finish_reason ?? 'stop'
           } else if (sniffed.kind === 'empty') {
@@ -564,18 +565,7 @@ export class GenieXClient {
               if (chunk.usage) {
                 usageCompletion = chunk.usage.completion_tokens ?? null
                 usagePrompt = chunk.usage.prompt_tokens ?? null
-                push({
-                  type: 'usage',
-                  prompt_tokens: chunk.usage.prompt_tokens ?? 0,
-                  completion_tokens: chunk.usage.completion_tokens ?? 0,
-                  total_tokens: chunk.usage.total_tokens ?? 0,
-                  ...(chunk.usage.completion_tokens_details?.accepted_prediction_tokens !== undefined
-                    ? {
-                        accepted: chunk.usage.completion_tokens_details.accepted_prediction_tokens,
-                        rejected: chunk.usage.completion_tokens_details.rejected_prediction_tokens ?? 0,
-                      }
-                    : {}),
-                })
+                push(usageEvent(chunk.usage))
               }
             }
           }

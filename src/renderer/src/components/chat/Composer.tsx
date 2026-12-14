@@ -446,7 +446,7 @@ function SamplerPopover({ sampler, onChange }: { sampler: SamplerSettings; onCha
             )
           })}
         </div>
-        <div className="mt-2 text-[11px] text-text-disabled">Applies to this conversation. Seed and penalties can be set in Settings → Defaults.</div>
+        <div className="mt-2 text-[11px] text-text-disabled">Applies to this conversation. Temperature 0 decodes greedily (deterministic) on GenieX 0.12+; older CLIs treat 0 as "use the model default". Seed and penalties can be set in Settings → Defaults.</div>
       </PopoverContent>
     </Popover>
   )

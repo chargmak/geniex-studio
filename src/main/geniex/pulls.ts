@@ -4,6 +4,7 @@ import type { ChildProcess } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import type { PullJob, PullRequestBody } from '@shared/api'
+import { normalizeRepoInput } from '@shared/modelRef'
 import { spawnGeniex } from './cli'
 import { genieXModelsDir } from './paths'
 import type { GenieXSupervisor } from './supervisor'
@@ -76,6 +77,11 @@ export class PullManager extends EventEmitter {
     const cli = this.sup.cliPath
     if (!cli) throw new Error('GenieX CLI not found')
     if (!req.name?.trim()) throw new Error('model name is required')
+    // GenieX ≥ 0.12 rejects hub URLs; turn a pasted one into owner/name plus its hub (a no-op for plain ids).
+    if (req.hub !== 'localfs') {
+      const ref = normalizeRepoInput(req.name)
+      if (ref.hub) req = { ...req, name: ref.repo, hub: ref.hub }
+    }
 
     // Refuse duplicates for the same target while one is running.
     for (const j of this.jobs.values()) {

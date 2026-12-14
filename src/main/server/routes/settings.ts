@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
+import { GGUF_LAZY_MODES, GGUF_LOAD_MODES, type GgufLazyMode, type GgufLoadMode } from '@shared/config'
 
 export const settingsRoutes = new Hono()
 
@@ -21,6 +22,8 @@ const patchSchema = z
         attachExisting: z.boolean(),
         qairtLib: z.string().max(1024).nullable(),
         dataDir: z.string().max(1024).nullable(),
+        ggufLoadMode: z.enum(GGUF_LOAD_MODES as unknown as [GgufLoadMode, ...GgufLoadMode[]]).nullable(),
+        ggufLazyMode: z.enum(GGUF_LAZY_MODES as unknown as [GgufLazyMode, ...GgufLazyMode[]]).nullable(),
       })
       .partial(),
     defaults: z

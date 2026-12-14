@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { AlertTriangle, ArrowDownToLine, Check, FolderOpen, RefreshCw, Search } from 'lucide-react'
 import type { StudioSettings } from '@shared/settings'
-import type { ComputeUnit } from '@shared/config'
+import { cliHasFeature, GENIEX_FEATURES, GGUF_LAZY_MODES, GGUF_LOAD_MODES, type ComputeUnit, type GgufLazyMode, type GgufLoadMode } from '@shared/config'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -112,6 +112,31 @@ export function SettingsPage(): React.JSX.Element {
                 </Row>
                 <Row label="Context window (GGUF)" hint="Default --nctx for llama.cpp models. QAIRT bundles have context baked in (~4096). More context = more RAM.">
                   <input type="number" min={512} max={131072} step={512} defaultValue={g.nctx} onBlur={(e) => void patch({ genie: { nctx: Number(e.target.value) || 4096 } })} className={cn(inputCls, 'w-28 tabular-nums')} />
+                </Row>
+                <Row
+                  label="GGUF loading"
+                  hint={
+                    cliHasFeature(genie?.cliVersion, 'ggufLoadFlags') === false
+                      ? `Needs GenieX ${GENIEX_FEATURES.ggufLoadFlags} or newer (this is ${genie?.cliVersion}); ignored until you run "geniex update".`
+                      : 'Load mode (--load-mode) and lazy per-layer embeddings (--lazy-mode) for llama.cpp models. "mmap" + lazy "on" keeps Gemma 4 embedding tables on disk instead of in RAM; default reads the file into memory. Applies after a restart.'
+                  }
+                >
+                  <select value={g.ggufLoadMode ?? ''} onChange={(e) => void patch({ genie: { ggufLoadMode: (e.target.value || null) as GgufLoadMode | null } })} className={cn(inputCls, 'w-36')} aria-label="GGUF load mode">
+                    <option value="">default</option>
+                    {GGUF_LOAD_MODES.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  <select value={g.ggufLazyMode ?? ''} onChange={(e) => void patch({ genie: { ggufLazyMode: (e.target.value || null) as GgufLazyMode | null } })} className={cn(inputCls, 'w-36')} aria-label="Lazy per-layer embeddings">
+                    <option value="">lazy: default</option>
+                    {GGUF_LAZY_MODES.map((m) => (
+                      <option key={m} value={m}>
+                        lazy: {m}
+                      </option>
+                    ))}
+                  </select>
                 </Row>
                 <Row label="Server-wide compute" hint="Default compute unit passed to geniex serve (per-chat setting overrides). Empty = GenieX default (npu).">
                   <select value={g.compute ?? ''} onChange={(e) => void patch({ genie: { compute: (e.target.value || null) as ComputeUnit | null } })} className={cn(inputCls, 'w-40')}>

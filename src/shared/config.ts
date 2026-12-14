@@ -21,6 +21,48 @@ export const DEFAULT_NCTX = 4096
  */
 export const MIN_GENIEX_VERSION = '0.6.0'
 
+/** Newest GenieX CLI release Studio has been checked against (source-level; see docs/geniex-v0.13-adoption-plan.md). */
+export const VERIFIED_GENIEX_VERSION = '0.13.0'
+
+/**
+ * First CLI release that has each optional capability Studio uses. Everything here is probed by version so the
+ * same build keeps working on every CLI ≥ MIN_GENIEX_VERSION; nothing in this table is required.
+ */
+export const GENIEX_FEATURES = {
+  /** `timings` on completions (#1477). */
+  timings: '0.7.1',
+  /** `GET /status` with the resident model (#1560). */
+  status: '0.9.3',
+  /** `/status` also reports `version`, `uptime_seconds`, `keepalive_seconds` (#1568); `GET /health` (#1569). */
+  statusServerInfo: '0.10.0',
+  /**
+   * `usage.prompt_tokens` is the whole prompt and `usage.prompt_tokens_details.cached_tokens` the KV-cache reuse
+   * (#1632; before, `prompt_tokens` counted only the newly prefilled tokens).
+   */
+  cachedPromptTokens: '0.11.0',
+  /** `reasoning_content` on assistant history messages reaches the chat template (#1673). */
+  reasoningReplay: '0.11.0',
+  /** Explicit sampler values are used as given, `0` included: `temperature: 0` decodes greedily (#1693). */
+  explicitZeroSamplers: '0.12.0',
+  /** `serve --load-mode / --lazy-mode / --no-repack` for llama.cpp models (#1728). */
+  ggufLoadFlags: '0.13.0',
+} as const
+
+export type GenieXFeature = keyof typeof GENIEX_FEATURES
+
+/** true when the CLI version is known and has the feature; false when it is known not to; null while unknown. */
+export function cliHasFeature(version: string | null | undefined, feature: GenieXFeature): boolean | null {
+  if (!version || !parseSemver(version)) return null
+  return compareVersions(version, GENIEX_FEATURES[feature]) >= 0
+}
+
+/** GGUF load mode for `serve --load-mode` (GenieX ≥ 0.13.0, llama.cpp only). */
+export type GgufLoadMode = 'none' | 'mmap' | 'mlock' | 'mmap+mlock' | 'dio' | 'auto'
+export const GGUF_LOAD_MODES: readonly GgufLoadMode[] = ['none', 'mmap', 'mlock', 'mmap+mlock', 'dio', 'auto'] as const
+/** `serve --lazy-mode`: read per-layer embedding rows (e.g. Gemma 4) from disk on demand. Needs an mmap load mode. */
+export type GgufLazyMode = 'off' | 'auto' | 'on'
+export const GGUF_LAZY_MODES: readonly GgufLazyMode[] = ['off', 'auto', 'on'] as const
+
 export const APP_NAME = 'GenieX Studio'
 export const APP_ID = 'dev.stama.geniex-studio'
 

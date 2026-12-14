@@ -4,7 +4,8 @@ import { CrashLog } from './crashLog'
 import type { ChildProcess } from 'node:child_process'
 import type { CrashKind, GenieLiveServerStatus, GenieServerState, GenieServerStatus, GenieServeSettings } from '@shared/api'
 import type { Runtime } from '@shared/config'
-import { isCliVersionSupported, MIN_GENIEX_VERSION } from '@shared/config'
+import { cliHasFeature, isCliVersionSupported, MIN_GENIEX_VERSION } from '@shared/config'
+import type { StudioSettings } from '@shared/settings'
 import { bareModelName } from '@shared/modelSelect'
 import type { SettingsStore } from '../settings'
 import { RingBuffer } from '../util/ringBuffer'
@@ -367,6 +368,7 @@ export class GenieXSupervisor extends EventEmitter {
     if (g.compute) args.push('--compute', g.compute)
     if (g.qairtLib?.trim()) args.push('--qairt-lib', g.qairtLib.trim())
     if (g.dataDir?.trim()) args.push('--data-dir', g.dataDir.trim())
+    args.push(...ggufLoadArgs(g, this.cli.version))
 
     this.log('studio', `starting: "${cli}" ${args.join(' ')}`)
     this.setState('starting')
@@ -551,4 +553,16 @@ export class GenieXSupervisor extends EventEmitter {
     this.logs.push(entry)
     this.emit('log', entry)
   }
+}
+
+/**
+ * `serve --load-mode / --lazy-mode` (GenieX ≥ 0.13.0, #1728). Only passed when the CLI is known to have them: an
+ * older `serve` exits on an unknown flag, which would look like a crash. Unset settings keep GenieX's defaults.
+ */
+export function ggufLoadArgs(g: Pick<StudioSettings['genie'], 'ggufLoadMode' | 'ggufLazyMode'>, cliVersion: string | null | undefined): string[] {
+  if (cliHasFeature(cliVersion, 'ggufLoadFlags') !== true) return []
+  const out: string[] = []
+  if (g.ggufLoadMode) out.push('--load-mode', g.ggufLoadMode)
+  if (g.ggufLazyMode) out.push('--lazy-mode', g.ggufLazyMode)
+  return out
 }
