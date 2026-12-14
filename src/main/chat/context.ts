@@ -8,7 +8,7 @@
  * the client can guarantee that. Two tools:
  *
  *  - a per-conversation *token factor* that pads Studio's chars/3.6 estimate. It starts conservative and is
- *    calibrated from the server's own `usage.prompt_tokens` whenever a turn was prefilled from scratch, so code-heavy
+ *    calibrated from the server's own `usage.prompt_tokens` whenever it covers the whole prompt, so code-heavy
  *    or non-English chats (which tokenise denser) stop being underestimated after their first turn;
  *  - `clampMaxTokens`, which shrinks the requested `max_tokens` to what is left of the window.
  */
@@ -34,12 +34,16 @@ export class ContextTracker {
   }
 
   /**
-   * Feed back the server's count. `reportedPromptTokens` is the number of *newly prefilled* tokens (GenieX reuses
-   * the KV cache for continuation turns), so only a report close to the full prompt tells us the real ratio.
+   * Feed back the server's count. Up to GenieX 0.10 `reportedPromptTokens` is the number of *newly prefilled* tokens
+   * (the KV cache is reused for continuation turns), so only a report close to the full prompt tells us the real
+   * ratio. From 0.11.0 (#1632) llama.cpp reports the whole prompt and the reused part separately as `cachedTokens`;
+   * a positive `cachedTokens` therefore proves `reportedPromptTokens` is the full count, and every turn calibrates.
+   * (QAIRT on 0.11+ still counts evaluated tokens only and reports `cachedTokens: 0`, so 0 proves nothing.)
    */
-  observe(conversationId: string | null | undefined, rawEstimate: number, reportedPromptTokens: number | null | undefined): void {
+  observe(conversationId: string | null | undefined, rawEstimate: number, reportedPromptTokens: number | null | undefined, cachedTokens?: number | null): void {
     if (!conversationId || !rawEstimate || !reportedPromptTokens) return
-    if (reportedPromptTokens < rawEstimate * 0.6) return // continuation turn — partial count, nothing to learn
+    const fullCount = (cachedTokens ?? 0) > 0
+    if (!fullCount && reportedPromptTokens < rawEstimate * 0.6) return // continuation turn — partial count, nothing to learn
     const ratio = reportedPromptTokens / rawEstimate
     const cur = this.byConversation.get(conversationId)
     // Keep the worst ratio seen (safety first), padded by 5 %, never below the default.

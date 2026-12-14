@@ -252,12 +252,13 @@ export class TurnRunner {
               break
             case 'usage':
               metrics.promptTokens = ev.prompt_tokens
+              if (ev.cached_tokens !== undefined) metrics.cachedPromptTokens = ev.cached_tokens
               metrics.completionTokens = ev.completion_tokens
               if (ev.accepted !== undefined) {
                 metrics.acceptedTokens = ev.accepted
                 metrics.rejectedTokens = ev.rejected ?? 0
               }
-              contextTracker.observe(conv.id, assembled.rawTokens, ev.prompt_tokens)
+              contextTracker.observe(conv.id, assembled.rawTokens, ev.prompt_tokens, ev.cached_tokens)
               break
             case 'done':
               metrics.ttftMs = ev.ttftMs

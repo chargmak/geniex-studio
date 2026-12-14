@@ -6,6 +6,7 @@ import type { ChatToolCall, GenieRequestOptions, SamplerSettings } from '@shared
 import type { AgentEvent, ApprovalDecision, RunSummary, ToolRisk } from '@shared/agent'
 import type { KnowledgeOptions, StoredMessage } from '@shared/chat'
 import type { KnowledgeHit } from '@shared/sidecar'
+import { cliHasFeature } from '@shared/config'
 import { KnowledgeService } from '../knowledge/service'
 import type { AppContext } from '../server/context'
 import { assemblePrompt } from '../chat/prompt'
@@ -225,6 +226,9 @@ export class AgentRunner {
         delete options.nctx
         delete options.ngl
       }
+      // GenieX ≥ 0.11.0 hands assistant `reasoning_content` to the chat template: replay this step's thinking between
+      // tool rounds (llama.cpp only — QAIRT templates are untested with it, and their reasoning is hidden anyway).
+      const replayReasoning = !isQairt && cliHasFeature(this.ctx.genie.cliVersion, 'reasoningReplay') === true
       const contextTokens = isQairt ? QAIRT_CONTEXT : (options.nctx ?? s.genie.nctx)
       const tokenFactor = this.ctx.contextTracker.factorFor(conv.id)
 
@@ -260,6 +264,7 @@ export class AgentRunner {
           mediaHistory: !!isVlm && !isQairt,
           extraSections: [{ label: 'agent', text: instructions, droppable: false }, ...(knowledgeSection ? [knowledgeSection] : [])],
           tokenFactor,
+          replayReasoning,
         })
         if (assembled.estimatedTokens + MIN_MAX_TOKENS + CONTEXT_MARGIN > contextTokens) {
           run.status = 'error'
@@ -303,8 +308,9 @@ export class AgentRunner {
               break
             case 'usage':
               metrics.promptTokens = ev.prompt_tokens
+              if (ev.cached_tokens !== undefined) metrics.cachedPromptTokens = ev.cached_tokens
               metrics.completionTokens = ev.completion_tokens
-              this.ctx.contextTracker.observe(conv.id, assembled.rawTokens, ev.prompt_tokens)
+              this.ctx.contextTracker.observe(conv.id, assembled.rawTokens, ev.prompt_tokens, ev.cached_tokens)
               break
             case 'done':
               metrics.ttftMs = ev.ttftMs

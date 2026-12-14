@@ -23,6 +23,7 @@ export function estimateMessageTokens(m: ChatMessage, factor = 1): number {
     }
   }
   if (m.tool_calls?.length) n += estimateTokens(JSON.stringify(m.tool_calls), factor)
+  if (m.reasoning_content) n += estimateTokens(m.reasoning_content, factor) + 4 // + <think></think>
   return n
 }
 
@@ -49,6 +50,14 @@ export interface AssembleOptions {
    * continuation on every turn and re-prefill the whole prompt each time.
    */
   trimTo?: number
+  /**
+   * Replay the reasoning of the assistant turns that follow the last user message as `reasoning_content`
+   * (GenieX ≥ 0.11.0, #1673, llama.cpp). In an agent step those turns are the model's own tool calls, and
+   * Qwen3-style templates render their `<think>` blocks: sending them back keeps the model's plan across tool
+   * rounds and makes the request a true continuation of what it generated (KV-cache reuse). Earlier turns are
+   * never replayed — the templates drop that reasoning anyway.
+   */
+  replayReasoning?: boolean
 }
 
 export interface AssembledPrompt {
@@ -114,6 +123,15 @@ export function assemblePrompt(history: StoredMessage[], opts: AssembleOptions):
   const converted = usable.map((m, i) => toChatMessage(m, opts.vision && (i === usable.length - 1 || !!opts.mediaHistory)))
   let imagesStripped = converted.reduce((n, c) => n + c.imagesStripped, 0)
   let msgs = converted.map((c) => c.msg)
+  if (opts.replayReasoning) {
+    let lastUser = -1
+    usable.forEach((m, i) => {
+      if (m.role === 'user') lastUser = i
+    })
+    usable.forEach((m, i) => {
+      if (i > lastUser && m.role === 'assistant' && m.reasoning?.trim()) msgs[i].reasoning_content = m.reasoning
+    })
+  }
 
   const droppedSections: string[] = []
   let droppedHistory = 0

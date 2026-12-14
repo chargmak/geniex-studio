@@ -195,6 +195,11 @@ export const AssistantMessage = memo(function AssistantMessage({
                 {m.ttftMs != null && <span title="Wall-clock time to the first token">TTFT {formatDuration(m.ttftMs)}</span>}
                 {m.completionTokens != null && <span>{m.completionTokens} tok</span>}
                 {m.loadMs != null && m.loadMs > 500 && <span>load {formatDuration(m.loadMs)}</span>}
+                {m.cachedPromptTokens != null && m.promptTokens ? (
+                  <span title={`KV cache: ${m.cachedPromptTokens} of ${m.promptTokens} prompt tokens were reused from the previous request, the rest were prefilled (GenieX usage.prompt_tokens_details)`}>
+                    cache {Math.round((Math.min(m.cachedPromptTokens, m.promptTokens) / m.promptTokens) * 100)}%
+                  </span>
+                ) : null}
                 {m.specType && m.acceptedTokens != null && m.completionTokens ? (
                   <span title={`Speculative decoding (${m.specType}): ${m.acceptedTokens} of ${m.completionTokens} tokens came from accepted drafts`}>spec {Math.round((m.acceptedTokens / m.completionTokens) * 100)}%</span>
                 ) : null}

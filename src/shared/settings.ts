@@ -1,4 +1,4 @@
-import type { ComputeUnit } from './config'
+import type { ComputeUnit, GgufLazyMode, GgufLoadMode } from './config'
 import type { SamplerSettings } from './api'
 import type { UpdateChannel } from './update'
 import { DEFAULT_GENIEX_HOST, DEFAULT_GENIEX_KEEPALIVE_SECONDS, DEFAULT_NCTX } from './config'
@@ -23,6 +23,10 @@ export interface StudioSettings {
     qairtLib: string | null
     /** Optional model cache directory passed as --data-dir / GENIEX_DATADIR (null = ~/.cache/geniex). */
     dataDir: string | null
+    /** `serve --load-mode` for GGUF models (GenieX ≥ 0.13.0; ignored on older CLIs). null = GenieX default (read into memory on Windows). */
+    ggufLoadMode: GgufLoadMode | null
+    /** `serve --lazy-mode` (GenieX ≥ 0.13.0): stream per-layer embeddings from disk. Needs an mmap load mode. null = GenieX default (auto). */
+    ggufLazyMode: GgufLazyMode | null
   }
   defaults: {
     /** Preferred model id for new chats (null = first installed). */
@@ -79,6 +83,8 @@ export const DEFAULT_SETTINGS: StudioSettings = {
     attachExisting: true,
     qairtLib: null,
     dataDir: null,
+    ggufLoadMode: null,
+    ggufLazyMode: null,
   },
   defaults: {
     chatModel: null,

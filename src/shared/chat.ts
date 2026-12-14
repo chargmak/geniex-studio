@@ -49,7 +49,10 @@ export interface MessageMetrics {
   prefillTokensPerSecond?: number | null
   timingsSource?: 'server' | 'wall-clock' | null
   loadMs?: number | null
+  /** Whole prompt on GenieX ≥ 0.11.0 (llama.cpp); only the newly prefilled part on older CLIs and on QAIRT. */
   promptTokens?: number | null
+  /** Prompt tokens served from the KV cache (`usage.prompt_tokens_details.cached_tokens`, GenieX ≥ 0.11.0). */
+  cachedPromptTokens?: number | null
   completionTokens?: number | null
   finishReason?: string | null
   compute?: string | null

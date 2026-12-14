@@ -86,6 +86,10 @@ describe('parseServerStatus (GET /status, v0.9.3)', () => {
       supported: true,
       checkedAt: 1_000,
       models: [{ id: 'unsloth/Qwen3-0.6B-GGUF:Q4_0', type: 'llm', runtime: 'llama_cpp', device: 'HTP0', state: 'idle', loadedAt: Date.parse('2026-10-20T11:02:17Z'), lastActivity: 1760958200_000, idleSeconds: 42.5 }],
+      // 0.9.3 has no server info; 0.10+ fields stay null
+      version: null,
+      uptimeSeconds: null,
+      keepaliveSeconds: null,
     })
   })
   it('returns an empty list after keep-alive eviction', () => {

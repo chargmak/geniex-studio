@@ -94,6 +94,10 @@ export interface GenieLiveServerStatus {
   checkedAt: number | null
   /** Empty when nothing is loaded or after keep-alive eviction. */
   models: GenieLiveModel[]
+  /** GenieX ≥ 0.10.0 (#1568): the server's own version, uptime and keep-alive; absent/null on older CLIs. */
+  version?: string | null
+  uptimeSeconds?: number | null
+  keepaliveSeconds?: number | null
 }
 
 /**
@@ -192,8 +196,14 @@ export interface ChatMessage {
   name?: string
   tool_call_id?: string
   tool_calls?: ChatToolCall[]
-  /** Studio-side only: reasoning captured for assistant messages (never sent back to the model). */
+  /** Studio-side only: reasoning captured for assistant messages. Stripped before the request is sent. */
   reasoning?: string
+  /**
+   * Wire field: an assistant message's earlier reasoning, replayed so the chat template can render it (GenieX ≥ 0.11.0,
+   * #1673). Studio sets it only for the assistant turns of the agent step in progress (after the last user message),
+   * which is where Qwen3-style templates keep `<think>` blocks; older CLIs ignore the field.
+   */
+  reasoning_content?: string
 }
 
 export interface ChatToolDefinition {
@@ -246,7 +256,16 @@ export type ChatStreamEvent =
   | { type: 'runtime-restart'; reason: string }
   | { type: 'delta'; content?: string; reasoning?: string }
   | { type: 'tool_calls'; tool_calls: ChatToolCall[] }
-  | { type: 'usage'; prompt_tokens: number; completion_tokens: number; total_tokens: number; accepted?: number; rejected?: number }
+  | {
+      type: 'usage'
+      prompt_tokens: number
+      completion_tokens: number
+      total_tokens: number
+      accepted?: number
+      rejected?: number
+      /** `usage.prompt_tokens_details.cached_tokens` (GenieX ≥ 0.11.0): prompt tokens reused from the KV cache. */
+      cached_tokens?: number
+    }
   | {
       type: 'done'
       finish_reason: 'stop' | 'length' | 'tool_calls' | 'error' | 'cancelled' | string
