@@ -30,6 +30,8 @@ asarUnpack:
 npmRebuild: false
 buildDependenciesFromSource: false
 nodeGypRebuild: false
+# Forces a 7-Zip filter the NSIS extractor understands (see the script: arm64 builds otherwise lose their exe).
+beforePack: scripts/before-pack.cjs
 win:
   target:
     - target: nsis
